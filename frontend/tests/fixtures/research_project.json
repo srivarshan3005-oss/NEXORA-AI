@@ -1,0 +1,142 @@
+{
+ "id": 1,
+ "question": "How many schools did the programme serve?",
+ "status": "completed",
+ "error": null,
+ "report": {
+  "title": "Research: How many schools did the programme serve?",
+  "question": "How many schools did the programme serve?",
+  "summary": "The programme served 120 schools in 2025. Teachers rated the training highly. The programme won a national prize. Venus has a thick atmosphere of carbon dioxide.",
+  "summary_label": "model_synthesis_unverified",
+  "methodology": {
+   "provider": "duckduckgo-html",
+   "queries": [
+    "how many schools did the programme serve",
+    "programme schools 2025"
+   ],
+   "retrieved_sources": 2,
+   "search_results": 3,
+   "note": "Only retrieved full-page text is eligible to support a claim. Matching is heuristic, not proof of truth."
+  },
+  "findings": [
+   {
+    "text": "The programme served 120 schools in 2025.",
+    "label": "direct_evidence",
+    "evidence": [
+     {
+      "source_id": 1,
+      "source_url": "https://example.org/report",
+      "source_title": "Annual programme report",
+      "quote": "The programme served 120 schools in 2025.",
+      "score": 1.0,
+      "evidence_type": "direct_candidate",
+      "retrieved_full_text": true
+     }
+    ]
+   },
+   {
+    "text": "Teachers rated the training highly.",
+    "label": "direct_evidence",
+    "evidence": [
+     {
+      "source_id": 1,
+      "source_url": "https://example.org/report",
+      "source_title": "Annual programme report",
+      "quote": "Teachers rated the training highly.",
+      "score": 1.0,
+      "evidence_type": "direct_candidate",
+      "retrieved_full_text": true
+     }
+    ]
+   },
+   {
+    "text": "The programme won a national prize.",
+    "label": "inference",
+    "evidence": []
+   },
+   {
+    "text": "Venus has a thick atmosphere of carbon dioxide.",
+    "label": "unsupported",
+    "evidence": []
+   }
+  ],
+  "sources": [
+   {
+    "id": 1,
+    "title": "Annual programme report",
+    "url": "https://example.org/report",
+    "published": "2026-03-01",
+    "provider": "duckduckgo-html",
+    "retrieved_at": "2026-11-27 10:00:00",
+    "retrieved_full_text": true,
+    "evidence_eligible": true,
+    "snippet": "Programme serves schools.",
+    "content_excerpt": "The programme served 120 schools in 2025. Participation grew every year since launch. Teachers rated the training highly.",
+    "retrieval_error": null
+   },
+   {
+    "id": 2,
+    "title": "Regional statistics office",
+    "url": "https://stats.example.net/schools",
+    "published": null,
+    "provider": "duckduckgo-html",
+    "retrieved_at": "2026-11-27 10:00:05",
+    "retrieved_full_text": true,
+    "evidence_eligible": true,
+    "snippet": "School numbers.",
+    "content_excerpt": "The programme served 95 schools in 2025 according to the regional office. Training quality scores were not published.",
+    "retrieval_error": null
+   },
+   {
+    "id": 3,
+    "title": "News snippet only",
+    "url": "https://news.example.com/item",
+    "published": null,
+    "provider": "duckduckgo-html",
+    "retrieved_at": "2026-11-27 10:00:07",
+    "retrieved_full_text": false,
+    "evidence_eligible": false,
+    "snippet": "A snippet that was never fetched as a full page.",
+    "content_excerpt": "",
+    "retrieval_error": "HTTP 403 from the site"
+   }
+  ],
+  "conflicts": [
+   {
+    "type": "possible_numeric_conflict",
+    "source_ids": [
+     1,
+     2
+    ],
+    "values": [
+     [
+      "120"
+     ],
+     [
+      "95"
+     ]
+    ],
+    "contexts": [
+     "The programme served 120 schools in 2025.",
+     "The programme served 95 schools in 2025 according to the regional office."
+    ],
+    "shared_terms": [
+     "2025",
+     "programme",
+     "schools",
+     "served"
+    ],
+    "note": "Heuristic contradiction candidate only; compare dates, definitions and source context manually."
+   }
+  ],
+  "limitations": [
+   "Claim matching is heuristic and does not establish entailment or truth.",
+   "Search snippets are discovery leads and are never counted as full-page evidence.",
+   "Publication dates are reported only when extracted from source metadata or supplied by the provider.",
+   "Conflicting-source flags are candidates requiring human review.",
+   "Search coverage depends on the provider index and retrieval success."
+  ]
+ },
+ "created": "2026-11-27 10:00:00",
+ "updated": "2026-11-27 10:00:10"
+}

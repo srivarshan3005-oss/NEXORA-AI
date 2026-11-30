@@ -1,0 +1,5 @@
+# OPTIONAL, for Linux/CI only: lets tests/test_docx_reader.py prove the built-in DOCX reader matches python-docx.
+# Do NOT install this on locked-down Windows machines: lxml ships a native DLL that Application Control can block.
+-r requirements-dev.txt
+python-docx==1.2.0
+lxml==6.1.3

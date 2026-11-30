@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA AI</title><style>
+:root{--bg:#fff;--fg:#1a1a1f;--mut:#6b6b76;--bd:#dcdce3;--ac:#4f46e5;--sb:#f4f4f8}
+@media(prefers-color-scheme:dark){:root{--bg:#15151a;--fg:#ececf1;--mut:#9a9aa6;--bd:#2c2c35;--ac:#818cf8;--sb:#1c1c23}}
+*{box-sizing:border-box}body{margin:0;display:flex;height:100vh;font:15px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+aside{width:260px;background:var(--sb);border-right:1px solid var(--bd);display:flex;flex-direction:column;padding:10px;gap:8px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac)}
+#list{overflow:auto;flex:1}.c{display:flex;gap:2px;align-items:center;padding:6px;border-radius:8px;cursor:pointer}
+.c.on{background:var(--bd)}.c span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c button{border:0;padding:2px 5px;background:none}
+header{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--bd);flex-wrap:wrap}header small{color:var(--mut);flex:1}
+.tabs button.on{background:var(--ac);color:#fff}
+.view{flex:1;overflow:auto;padding:16px;display:none;flex-direction:column;gap:10px}.view.on{display:flex}
+.m{max-width:760px;padding:10px 14px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word;border:1px solid var(--bd)}
+.m.user{align-self:flex-end;background:var(--ac);color:#fff;border-color:var(--ac)}.m small{display:block;color:var(--mut);margin-top:6px}
+pre{background:var(--sb);padding:8px;border-radius:6px;overflow:auto;position:relative}details{font-size:12px;color:var(--mut)}
+footer{display:flex;gap:8px;padding:10px;border-top:1px solid var(--bd)}footer textarea{flex:1;resize:none}
+.row{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--bd);border-radius:8px;padding:8px}.row div{flex:1;word-break:break-word}
+#use{font-size:12px;color:var(--mut)}#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9}
+#login form{display:flex;flex-direction:column;gap:8px;width:300px}#err{color:#d33;min-height:1.2em;font-size:13px}.empty{color:var(--mut)}
+@media(max-width:700px){aside{display:none}}
+</style></head><body>
+<div id="login"><form id="lf"><h2>NEXORA AI</h2><input id="u" placeholder="Username" autocomplete="username"><input id="p" type="password" placeholder="Password (8+ chars)" autocomplete="current-password">
+<button class="p" id="li" type="submit">Log in</button><button type="button" id="rg">Create account</button><div id="err" role="alert"></div><small class="empty">The first account becomes the administrator.</small></form></div>
+<aside><button class="p" id="new">+ New chat</button><input id="q" placeholder="Search conversations" aria-label="Search conversations">
+<label><input type="checkbox" id="arch"> show archived</label><div id="list"></div><div id="use"></div><button id="out">Log out</button></aside>
+<main><header><b>NEXORA AI</b><a href="/research" style="color:var(--ac);font-weight:600">Research Engine ↗</a><span class="tabs"><button class="on" data-v="chat">Chat</button> <button data-v="memory">Memory</button> <button data-v="docs">Documents</button> <button data-v="diag">Diagnostics</button></span><small id="st"></small>
+<select id="prov" aria-label="Provider"><option value="auto">Auto (local first)</option><option value="ollama">Ollama (local)</option><option value="builtin">Built-in tools only</option><option value="external">External (optional)</option></select><button id="exp">Export</button></header>
+<div class="view on" id="v-chat"><div id="msgs" style="display:flex;flex-direction:column;gap:12px"></div></div>
+<div class="view" id="v-memory"><div style="display:flex;gap:8px"><input id="mi" style="flex:1" placeholder="Save a fact or preference…"><button class="p" id="ma">Save</button></div><input id="ms" placeholder="Search memory by relevance"><div id="ml"></div></div>
+<div class="view" id="v-docs"><div style="display:flex;gap:8px"><input type="file" id="df" accept=".txt,.md,.csv"><input id="ds" style="flex:1" placeholder="Search inside documents"></div><div id="dl"></div></div>
+<div class="view" id="v-diag"><pre id="dg"></pre></div>
+<footer id="ft"><textarea id="in" rows="2" placeholder="Message NEXORA… (Enter to send, Shift+Enter for newline)"></textarea><button class="p" id="send">Send</button></footer></main>
+<script>
+let cur=null,tok=sessionStorage.getItem('t')||'',ctrl=null;const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const md=s=>esc(s).replace(/```\w*\n?([\s\S]*?)```/g,'<pre><code>$1</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+const H=()=>({'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})});
+function needLogin(){tok='';sessionStorage.removeItem('t');$('#login').style.display='flex'}
+async function api(p,o={}){const r=await fetch('/api'+p,{...o,headers:o.headers||H()});if(r.status===401&&!p.startsWith('/auth/')){needLogin();throw Error('please log in')}
+ if(!r.ok)throw Error((await r.json().catch(()=>({}))).detail||r.statusText);return r}
+const j=async(p,o)=>(await api(p,o)).json(), post=(p,b)=>j(p,{method:'POST',body:JSON.stringify(b||{})});
+async function auth(mode){try{const r=await fetch('/api/auth/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#u').value,password:$('#p').value})});
+ const d=await r.json();if(!r.ok)throw Error(Array.isArray(d.detail)?'Check username (3-32 letters/digits) and password (8+)':d.detail);tok=d.token;sessionStorage.setItem('t',tok);$('#login').style.display='none';$('#err').textContent='';init()}catch(e){$('#err').textContent=e.message}}
+$('#lf').onsubmit=e=>{e.preventDefault();auth('login')};$('#rg').onclick=()=>auth('register');
+$('#out').onclick=async()=>{try{await post('/auth/logout')}catch(e){}needLogin()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id=='v-'+b.dataset.v));$('#ft').style.display=b.dataset.v=='chat'?'flex':'none';({memory:mem,docs:docs,diag:diag})[b.dataset.v]?.()});
+function bubble(m,trace){const d=document.createElement('div');d.className='m '+m.role;const b=document.createElement('div');b.className='body';b.innerHTML=md(m.content);d.append(b);
+ if(m.role=='assistant'){const s=document.createElement('small');s.className='meta';s.textContent=(m.provider||'')+(m.model?' · '+m.model:'');d.append(s);
+  d.querySelectorAll('pre').forEach(p=>{const cb=document.createElement('button');cb.textContent='Copy';cb.style.cssText='position:absolute;top:4px;right:4px;padding:1px 6px';cb.onclick=()=>navigator.clipboard.writeText(p.innerText);p.append(cb)});
+  const cp=document.createElement('button');cp.textContent='Copy reply';cp.onclick=()=>navigator.clipboard.writeText(b.innerText);s.append(' ',cp);
+  const rg=document.createElement('button');rg.textContent='Regenerate';rg.onclick=()=>regen();s.append(' ',rg);
+  if(trace)trace_(d,trace)}$('#msgs').append(d);$('#v-chat').scrollTop=1e9;return d}
+function trace_(d,t){d.querySelector('details')?.remove();const x=document.createElement('details');x.innerHTML='<summary>engine trace</summary>'+t.map(y=>esc(y.agent+': '+y.step)).join('<br>');d.append(x)}
+async function list(){const l=await j('/conversations?archived='+$('#arch').checked+'&q='+encodeURIComponent($('#q').value));$('#list').innerHTML=l.length?'':'<div class="empty">No conversations</div>';
+ l.forEach(c=>{const d=document.createElement('div');d.className='c'+(c.id==cur?' on':'');d.innerHTML=`<span>${c.pinned?'📌 ':''}${esc(c.title)}</span><button title="Pin">📌</button><button title="Archive">🗄</button><button title="Rename">✎</button><button title="Delete">✕</button>`;
+ d.onclick=()=>open(c.id);const [pn,ar,rn,dl]=d.querySelectorAll('button'),stop=f=>async e=>{e.stopPropagation();await f();list()};
+ pn.onclick=stop(()=>j('/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({pinned:!c.pinned})}));ar.onclick=stop(()=>j('/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({archived:!c.archived})}));
+ rn.onclick=stop(async()=>{const t=prompt('Rename',c.title);if(t)await j('/conversations/'+c.id,{method:'PATCH',body:JSON.stringify({title:t})})});
+ dl.onclick=stop(async()=>{if(confirm('Delete this conversation?')){await j('/conversations/'+c.id,{method:'DELETE'});if(cur==c.id){cur=null;$('#msgs').innerHTML=''}}});$('#list').append(d)})}
+async function open(id){cur=id;const c=await j('/conversations/'+id);$('#msgs').innerHTML='';c.messages.forEach(m=>bubble(m));list()}
+function busy(b){$('#send').textContent=b?'Stop':'Send';$('#send').dataset.busy=b?1:''}
+async function send(){if($('#send').dataset.busy){ctrl?.abort();return}const t=$('#in').value.trim();if(!t)return;if(!cur)cur=(await post('/conversations')).id;
+ $('#in').value='';bubble({role:'user',content:t});const d=bubble({role:'assistant',content:''});busy(true);ctrl=new AbortController();let txt='';
+ try{const r=await fetch('/api/conversations/'+cur+'/stream',{method:'POST',headers:H(),signal:ctrl.signal,body:JSON.stringify({content:t,provider:$('#prov').value})});
+  if(!r.ok)throw Error((await r.json().catch(()=>({}))).detail||r.statusText);const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n\n'))>=0){const ln=buf.slice(0,i);buf=buf.slice(i+2);if(!ln.startsWith('data: '))continue;const e=JSON.parse(ln.slice(6));
+   if(e.type=='token'){txt+=e.t;d.querySelector('.body').innerHTML=md(txt);$('#v-chat').scrollTop=1e9}
+   else{d.querySelector('.body').innerHTML=md(e.content);d.querySelector('.meta').firstChild.textContent=(e.provider||'')+(e.model?' · '+e.model:'');trace_(d,e.trace||[])}}}}
+ catch(e){d.querySelector('.body').innerHTML=md(txt+(e.name=='AbortError'?'\n\n[stopped]':'\nError: '+e.message))}
+ busy(false);list();status()}
+async function regen(){if(!cur)return;try{await post('/conversations/'+cur+'/regenerate?provider='+$('#prov').value);open(cur);status()}catch(e){alert(e.message)}}
+async function status(){try{const p=await j('/providers'),o=p[0];$('#st').textContent=o.available?`Ollama ready (${o.configured_model})`:'No local model detected — tools only';
+ const u=await j('/usage');$('#use').textContent=u.map(x=>`${x.provider}: ${x.calls} calls, ${(x.prompt_tokens||0)+(x.completion_tokens||0)} tokens`).join(' | ')}catch(e){}}
+async function mem(){const q=$('#ms').value,l=await j('/memory?q='+encodeURIComponent(q));$('#ml').innerHTML=l.length?'':'<div class="empty">No memories yet. Saved facts are used as context in your chats.</div>';
+ l.forEach(m=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div>${esc(m.body)}${m.score?` <small class="empty">relevance ${m.score}</small>`:''}</div><button>Edit</button><button>Delete</button>`;const [e,x]=d.querySelectorAll('button');
+ e.onclick=async()=>{const t=prompt('Edit memory',m.body);if(t){await j('/memory/'+m.id,{method:'PATCH',body:JSON.stringify({body:t})});mem()}};x.onclick=async()=>{await j('/memory/'+m.id,{method:'DELETE'});mem()};$('#ml').append(d)})}
+$('#ma').onclick=async()=>{const b=$('#mi').value.trim();if(b){await post('/memory',{body:b});$('#mi').value='';mem()}};$('#ms').oninput=mem;
+async function docs(){const l=await j('/documents?q='+encodeURIComponent($('#ds').value));$('#dl').innerHTML=l.length?'':'<div class="empty">No documents. Upload .txt, .md or .csv (max 2 MB).</div>';
+ l.forEach(m=>{const d=document.createElement('div');d.className='row';d.innerHTML=`<div><b>${esc(m.name)}</b> <small class="empty">${m.chars} chars</small>${m.snippet?'<br>…'+esc(m.snippet)+'…':''}</div><button>View</button><button>Delete</button>`;const [v,x]=d.querySelectorAll('button');
+ v.onclick=async()=>alert((await j('/documents/'+m.id)).content.slice(0,3000));x.onclick=async()=>{await j('/documents/'+m.id,{method:'DELETE'});docs()};$('#dl').append(d)})}
+$('#df').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await api('/documents?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+tok},body:f});docs()}catch(x){alert(x.message)}e.target.value=''};$('#ds').oninput=docs;
+async function diag(){$('#dg').textContent=JSON.stringify(await j('/diagnostics'),null,2)}
+$('#new').onclick=async()=>{cur=(await post('/conversations')).id;$('#msgs').innerHTML='';list()};$('#arch').onchange=list;
+$('#send').onclick=send;$('#q').oninput=list;$('#in').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('#exp').onclick=async()=>{if(!cur)return;const t=await(await api('/conversations/'+cur+'/export')).text();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/markdown'}));a.download='conversation-'+cur+'.md';a.click()};
+function init(){list();status()}
+if(tok){$('#login').style.display='none';j('/auth/me').then(init).catch(needLogin)}
+</script></body></html>

@@ -1,0 +1,22 @@
+# Runtime dependencies, pinned to the versions the regression suite ran against.
+fastapi==0.165.0
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn[standard]==0.54.0
+httpx==0.28.1
+anyio==4.16.0
+SQLAlchemy==2.0.50
+alembic==1.18.4
+python-dotenv==1.2.2
+reportlab==4.4.9
+# Optional PostgreSQL driver; PostgreSQL is not required for the SQLite default.
+psycopg[binary]==3.3.9
+openpyxl==3.1.5  # optional XLSX ingestion for Data Intelligence
+# Document Studio (PDF parsing, image validation) and encrypted secret storage.
+# DOCX is read by the built-in nexora/docx_reader.py (standard library only). python-docx is intentionally NOT listed: it hard-requires lxml,
+# whose native DLL Windows Application Control can block (see WINDOWS_SETUP.md).
+pdfplumber==0.11.11
+pillow==13.0.0
+cryptography==50.0.2
+# IANA time zones for the time tool on Windows (which has no system tz database)
+tzdata>=2024.1; sys_platform == 'win32'

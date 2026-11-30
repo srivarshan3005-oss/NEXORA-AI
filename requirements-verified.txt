@@ -1,0 +1,25 @@
+# Versions (Python 3.12.3, Linux) the v0.7.0 regression suite last passed with. requirements.txt is the authoritative install list.
+fastapi==0.165.0
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn[standard]==0.54.0
+httpx==0.28.1
+anyio==4.16.0
+h11==0.16.0
+pytest==9.2.0
+sqlalchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+# System: PostgreSQL 16.15 + pgvector 0.6.0 (optional backend, tested on Linux)
+# System (code sandbox only): bubblewrap 0.9.0, util-linux (prlimit, setpriv), python3 and optionally node 22 under /usr
+
+python-dotenv==1.2.2
+# v0.6.0 additions
+pdfplumber==0.11.11
+pdfminer.six==20260107
+pypdfium2==5.15.2
+# python-docx / lxml are no longer runtime dependencies (see requirements-parity.txt)
+pillow==13.0.0
+cryptography==50.0.2
+cffi==2.1.1
+# System (optional): tesseract-ocr 5.x for OCR of images and scanned PDFs

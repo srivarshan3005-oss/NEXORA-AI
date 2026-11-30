@@ -1,0 +1,3 @@
+# Install runtime dependencies first, then this exact test runner.
+-r requirements.txt
+pytest==9.2.0
