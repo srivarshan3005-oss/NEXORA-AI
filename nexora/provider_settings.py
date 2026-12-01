@@ -41,7 +41,12 @@ class ProviderSettings(BaseModel):
     brave_search_key: str | None = Field(None, max_length=300)   # write-only optional research provider key; empty string clears it
 
 @router.get("/settings")
-def get_settings(u=Depends(user)): return {**_public(u["id"]), "can_edit_server": u["role"] == "admin"}
+def get_settings(u=Depends(user)):
+    d = {**_public(u["id"]), "can_edit_server": u["role"] == "admin"}
+    if u["role"] != "admin":   # only administrators see even the last characters of a shared provider key
+        d["external"] = {**d["external"], "key_hint": "set" if d["external"]["key_configured"] else ""}
+        d["research"] = {**d["research"], "brave_key_hint": "set" if d["research"]["brave_key_configured"] else ""}
+    return d
 
 @router.put("/settings")
 def put_settings(b: ProviderSettings, a=Depends(admin)):

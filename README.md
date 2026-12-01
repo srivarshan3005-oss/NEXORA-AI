@@ -38,9 +38,16 @@ The first account you register becomes the administrator. For local AI install [
 
 Linux/macOS/WSL2: `(cd frontend && npm ci && npm run build)` once, then `./run.sh`.
 
+## Public deployment (Render Free + Neon Free, ₹0)
+
+One Render Free web service serves the built React app and the FastAPI API on a single URL; accounts, chats and memory live in a Neon Free PostgreSQL database.
+Follow **[DEPLOY_RENDER_NEON.md](DEPLOY_RENDER_NEON.md)** (Windows 11, beginner level). Exact settings: build `bash render-build.sh`, start `python -m nexora`, health check `/api/health`; a `render.yaml` Blueprint lists the same values.
+
+**Not available or limited on Render Free:** local Ollama (Render cannot reach your PC; use an optional OpenAI-compatible cloud provider), the code sandbox (no bubblewrap, so Coding Studio execution and autonomous builds are disabled), file storage (uploaded originals, Coding/Website/Data files and backup ZIPs live on a disk that is erased on restart, redeploy and sleep), background jobs and schedules (they run only while the service is awake; it sleeps after 15 minutes), OCR, semantic embeddings (lexical fallback) and heavy workloads (512 MB RAM). Details: [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Nothing in this repository has been deployed to Render or Neon by the author; see `DEPLOYMENT_VERIFICATION_REPORT.md` for what was and was not tested.
+
 ## Documentation
 
-[INSTALLATION](INSTALLATION.md) | [WINDOWS_SETUP](WINDOWS_SETUP.md) | [USER_GUIDE](USER_GUIDE.md) | [API](API.md) | [ARCHITECTURE](ARCHITECTURE.md) | [DATABASE](DATABASE.md) |
+[DEPLOY_RENDER_NEON](DEPLOY_RENDER_NEON.md) | [INSTALLATION](INSTALLATION.md) | [WINDOWS_SETUP](WINDOWS_SETUP.md) | [USER_GUIDE](USER_GUIDE.md) | [API](API.md) | [ARCHITECTURE](ARCHITECTURE.md) | [DATABASE](DATABASE.md) |
 [SECURITY](SECURITY.md) | [TESTING](TESTING.md) | [KNOWN_ISSUES](KNOWN_ISSUES.md) | [TROUBLESHOOTING](TROUBLESHOOTING.md) | [CHANGELOG](CHANGELOG.md) | [RELEASE_NOTES](RELEASE_NOTES.md).
 Earlier checkpoint reports are archived, and superseded, in `docs/history/`.
 

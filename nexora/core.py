@@ -13,11 +13,19 @@ except ImportError:
     pass  # requirements.txt installs python-dotenv; environment variables still work without it.
 E = os.environ.get
 
+def normalize_db_url(url):
+    """Neon (and most hosts) hand out `postgresql://user:pw@host/db?sslmode=require`. SQLAlchemy would pick the psycopg2 driver for that, which is not installed
+    (the project uses psycopg 3), so rewrite the scheme. `postgres://` is accepted too. Anything else (sqlite:///..., an explicit +driver) is left alone."""
+    url = (url or "").strip()
+    for old in ("postgresql://", "postgres://"):
+        if url.startswith(old): return "postgresql+psycopg://" + url[len(old):]
+    return url
+
 def env_cfg():
     """Environment-only configuration (used to bootstrap the database connection; must never touch the database)."""
     db = E("NEXORA_DB", str(ROOT / "data" / "nexora.db"))
     return dict(
-        db=db, db_url=E("NEXORA_DATABASE_URL") or "sqlite:///" + Path(db).as_posix(),
+        db=db, db_url=normalize_db_url(E("NEXORA_DATABASE_URL")) or "sqlite:///" + Path(db).as_posix(),
         workspace=E("NEXORA_WORKSPACE", str(ROOT / "workspace")),
         ollama_url=E("OLLAMA_URL", "http://localhost:11434"), ollama_model=E("OLLAMA_MODEL", "llama3.2"),
         embed_model=E("OLLAMA_EMBED_MODEL", "nomic-embed-text"),
@@ -77,6 +85,16 @@ def migrate(e):
         c.attributes["connection"] = conn
         command.upgrade(c, "head")
 
+def _pg_engine_args():
+    """PostgreSQL pool settings suited to a serverless database (Neon scales its compute to zero and drops idle connections):
+    pre-ping discards dead connections, recycle keeps pooled ones young, a small pool stays far below the free plan's connection limit,
+    a connect timeout covers a cold start, and server-side prepared statements are off so the same code also works through PgBouncer (-pooler hosts)."""
+    def n(name, d):
+        try: return max(1, int(E(name, d)))
+        except ValueError: return int(d)
+    return dict(pool_pre_ping=True, pool_size=n("NEXORA_DB_POOL_SIZE", "5"), max_overflow=n("NEXORA_DB_MAX_OVERFLOW", "5"), pool_recycle=n("NEXORA_DB_POOL_RECYCLE", "240"),
+                pool_timeout=n("NEXORA_DB_POOL_TIMEOUT", "30"), connect_args={"connect_timeout": n("NEXORA_DB_CONNECT_TIMEOUT", "20"), "prepare_threshold": None})
+
 def engine():
     url = env_cfg()["db_url"]
     with _lock:
@@ -85,7 +103,7 @@ def engine():
                 Path(url.split("///", 1)[1]).parent.mkdir(parents=True, exist_ok=True)
                 _engines[url] = create_engine(url, pool_pre_ping=True, connect_args={"timeout": 30})   # WAL: API threads and background workers write concurrently
                 event.listen(_engines[url], "connect", lambda con, _r: con.execute("PRAGMA journal_mode=WAL"))
-            else: _engines[url] = create_engine(url, pool_pre_ping=True)
+            else: _engines[url] = create_engine(url, **_pg_engine_args())
         if url not in _migrated:
             migrate(_engines[url]); _migrated.add(url)
             if _engines[url].dialect.name == "postgresql":

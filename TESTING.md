@@ -27,6 +27,10 @@ A test is skipped, never faked, when its prerequisite is absent. The full suite 
 
 `python scripts/run_browser_check.py` starts a disposable backend and drives Chrome, Edge or Chromium (set `CHROME_PATH` if it is not found). One-time setup: `cd frontend && npm i --no-save puppeteer-core`.
 
+## Hosted-deployment verification (Render Free + Neon Free preparation, 2026-12-01)
+
+New files: `tests/test_deployment.py` (33 tests, 4 PostgreSQL-only) and `tests/test_external_provider.py` (14). Final run: 577 passed / 17 skipped / 0 failed on SQLite (29 test files, including the strict TypeScript check, production build and 28 UI tests); 368 passed / 0 failed on local PostgreSQL 16 + pgvector (fresh database per group). Run the PostgreSQL groups with `NEXORA_TEST_DATABASE_URL` pointing at a disposable database, one group at a time. Full details and everything that could not be verified without a real Render/Neon account: [DEPLOYMENT_VERIFICATION_REPORT.md](DEPLOYMENT_VERIFICATION_REPORT.md).
+
 ## Prerequisites by test group
 
 * **Sandbox tests** need Linux, `bwrap`, `prlimit`, and a kernel that allows unprivileged namespaces. Without them they skip and code execution is disabled (fail-closed).

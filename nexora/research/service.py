@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from ..core import run, rows, now, engine as db_engine
-from .. import agents, gateway
+from .. import agents, gateway, deploy
 from .providers import get_provider, available_providers
 from .retrieval import fetch_page
 from .security import validate_url, UnsafeURL
@@ -188,6 +188,7 @@ def start_recovery_loop(interval=20):
     _RECOVERY_STOP.clear()
     def loop():
         while not _RECOVERY_STOP.wait(interval):
+            if deploy.db_may_sleep() and not _SCHEDULED:continue   # hosted mode: idle and nothing running here -> leave the database alone so Neon can suspend
             try:recover_projects()
             except Exception:_LOG.exception('Research recovery pass failed; will retry on next interval')
     _RECOVERY_THREAD=threading.Thread(target=loop,name='nexora-research-recovery',daemon=True)

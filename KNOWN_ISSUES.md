@@ -11,6 +11,24 @@
 4. No production deployment review or third-party penetration test was done.
 5. Three advisories remain in the dev-only vitest toolchain (`npm audit`); they are not shipped and not used in production.
 
+## Public deployment on Render Free + Neon Free (limits and unverified items)
+
+Never deployed by the author; everything below that needs a real account is **NOT VERIFIED**.
+
+**Unavailable or limited on Render Free**
+- **Local Ollama:** Render cannot reach a Windows laptop. Chat, agents and research synthesis need an optional OpenAI-compatible cloud provider (`NEXORA_ENABLE_EXTERNAL`, `NEXORA_DEFAULT_PROVIDER=external`); without one they answer with the built-in "no model connected" notice.
+- **Code sandbox:** needs bubblewrap, absent on Render's native runtime. Coding Studio execution and autonomous builds are disabled; the app never falls back to unrestricted execution.
+- **Ephemeral storage:** original PDFs/images, Coding Studio, Website Builder and Data Intelligence files, and backup ZIPs are lost on every restart, redeploy and sleep. Their database rows remain, so a project can still be listed while its files are gone. Chats, memory, accounts and extracted document text persist in PostgreSQL. Download backups at once.
+- **Background jobs and schedules:** run only while the service is awake (it sleeps after 15 minutes without requests, then needs about a minute to wake). Interrupted tasks are resumed from checkpoints at the next start; catch-up of overdue schedules after sleep was not tested.
+- **Memory (512 MB):** locally about 90 MB idle and 110 MB after chat/upload activity; heavy PDF/OCR/data analysis, many parallel jobs or large backups may exceed it on Render. Not measured on Render.
+- **OCR** (needs Tesseract) and **semantic embeddings** (need Ollama) are unavailable; memory search uses the labelled lexical fallback.
+- **Research Engine:** keyless DuckDuckGo scraping from Render's shared IPs may be rate-limited or blocked.
+- **Rate limits and login lockout** are held in process memory and reset on restart.
+- **Shared AI quota:** with registration open and a cloud provider configured, every account spends the same provider key. Keep `NEXORA_ALLOW_REGISTRATION=false`.
+- **Neon free allowance:** about 100 compute-hours/month and 1 GB per the vendor page checked in November 2026; compute suspends after 5 minutes idle. Keeping the site awake with an uptime pinger can exhaust the hours.
+
+**Not verified without a real deployment:** Render build on Render's machines (Node install, memory, time); Render's `render.yaml` Blueprint (never validated against Render); that `cf-connecting-ip` carries the true client address on Render; TLS to Neon (`sslmode=require`, `channel_binding=require`) and Neon's `-pooler` endpoint; `CREATE EXTENSION vector` on Neon; Neon scale-to-zero timing and CU-hour use under real traffic; server-sent-event streaming through Render's proxy; DuckDuckGo reachability; any cloud AI provider's free-tier terms. PostgreSQL behaviour was verified only against a local PostgreSQL 16 with pgvector.
+
 ## DOCX reader limitations (same as the python-docx behaviour it replaced)
 
 * Text inside tracked insertions (`w:ins`), content controls (`w:sdt`), text boxes, headers/footers, footnotes and comments is not extracted; only direct runs and hyperlinks of body paragraphs and table cells are read. A document made only of such content is reported as `empty`.

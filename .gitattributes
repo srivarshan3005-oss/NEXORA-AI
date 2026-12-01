@@ -1,0 +1,4 @@
+# Shell scripts must keep LF line endings or bash on Render fails with "\r: command not found".
+*.sh text eol=lf
+render.yaml text eol=lf
+.python-version text eol=lf

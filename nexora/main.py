@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
-from . import engine, gateway, tools, auth, sandbox, memory, agents, studios, security, provider_settings, docstudio, coding, dataint, websites, bgtasks, toolreg, backup, devengine
+from . import engine, gateway, tools, auth, sandbox, memory, agents, studios, security, provider_settings, docstudio, coding, dataint, websites, bgtasks, toolreg, backup, devengine, deploy
 from .auth import user, admin
 from .core import cfg, run, rows, now, db_info
 from .research import service as research_service
@@ -17,6 +17,9 @@ from .research.reports import markdown as research_markdown, pdf_bytes as resear
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Recover durable work before serving requests and stop the recovery loop on shutdown."""
+    deploy.validate_startup()                                                         # production only: refuse unsafe configuration with a clear message
+    deploy.wait_for_database(attempts=8 if deploy.production() else 1)                # Neon may be waking from scale-to-zero
+    deploy.ensure_admin()                                                             # NEXORA_ADMIN_USERNAME / NEXORA_ADMIN_PASSWORD, only when no account exists
     agents.recover_jobs()
     research_service.recover_projects()
     research_service.start_recovery_loop()
@@ -27,7 +30,9 @@ async def lifespan(app: FastAPI):
         bgtasks.stop_workers()
         research_service.stop_recovery_loop()
 
-app = FastAPI(title="NEXORA AI", version="0.7.0", lifespan=lifespan)
+# Production: the interactive API explorer and the OpenAPI schema are not served to strangers (they are for local development; API.md documents the routes).
+_NO_DOCS = dict(docs_url=None, redoc_url=None, openapi_url=None) if deploy.production() else {}
+app = FastAPI(title="NEXORA AI", version="0.7.0", lifespan=lifespan, **_NO_DOCS)
 U = Depends(user)
 app.add_middleware(security.SecurityMiddleware)
 _origins = security.cors_origins()
@@ -85,18 +90,31 @@ if (_frontend_dist / "assets").is_dir(): app.mount("/assets", StaticFiles(direct
 @app.get("/research")
 def research_page(): return FileResponse(Path(__file__).parent / "static" / "research.html")
 
+@app.head("/", include_in_schema=False)
 @app.get("/")
 def index():
     built = _frontend_dist / "index.html"
     if built.is_file(): return FileResponse(built, headers={"Content-Security-Policy": security.APP_CSP, "Cache-Control": "no-cache"})     # strict CSP only for the built React app
     return FileResponse(Path(__file__).parent / "static" / "index.html")                                                                   # legacy fallback page uses inline script, so no CSP
+@app.head("/api/health", include_in_schema=False)
 @app.get("/api/health")
-def health(): return {"status": "ok", "version": app.version}
+def health():
+    """Liveness only: never touches the database, so an uptime probe cannot wake a suspended Neon compute or use free CU-hours."""
+    return {"status": "ok", "version": app.version}
+@app.get("/api/health/ready")
+def health_ready(u=U):
+    """Readiness (signed-in only, so strangers cannot wake Neon and burn free CU-hours): opens the database and reports the migration head."""
+    try: d = db_info()
+    except Exception as e: raise HTTPException(503, f"database not ready: {type(e).__name__}")
+    return {"status": "ok", "version": app.version, "database": d["dialect"], "revision": d["revision"]}
+@app.get("/api/deployment")
+def deployment(u=U): return deploy.info()
 
 # ---- auth ----
 @app.post("/api/auth/register")
 def register(b: Cred, request: Request):
     name = b.username.lower(); first = not rows("SELECT 1 FROM users LIMIT 1")
+    if first and deploy.first_account_blocked(): raise HTTPException(403, "no administrator exists yet: the server operator must set NEXORA_ADMIN_USERNAME and NEXORA_ADMIN_PASSWORD (see the deployment guide)")
     if not first and not cfg()["allow_reg"]: raise HTTPException(403, "registration is disabled")
     try: uid = run("INSERT INTO users(username,pw_hash,role,created) VALUES(?,?,?,?)",
                    (name, auth.hash_pw(b.password), "admin" if first else "user", now()))

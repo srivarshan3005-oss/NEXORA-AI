@@ -3,6 +3,7 @@
 Honest limits: the rate limiter is in-process (each worker process keeps its own counters); behind several workers or a load balancer use a
 reverse-proxy limiter as well. Client IPs come from the TCP peer unless NEXORA_TRUST_PROXY=true (then the first X-Forwarded-For hop)."""
 import hashlib, io, json, logging, os, re, secrets, threading, time, zipfile
+from . import deploy as _deploy
 from collections import defaultdict, deque
 
 log = logging.getLogger("nexora.security")
@@ -29,7 +30,26 @@ class Limiter:
 LIMITER = Limiter()
 MAINTENANCE = False   # set during a live restore: every API call except /api/health gets a 503
 
+def client_ip_header():
+    """Name (lower case) of a request header that a TRUSTED edge sets to the real client address, or ''. On Render use cf-connecting-ip: Render's traffic passes
+    through Cloudflare, which overwrites that header, whereas the left-most X-Forwarded-For value can be forged by the client (Render appends to it)."""
+    return os.environ.get("NEXORA_CLIENT_IP_HEADER", "").strip().lower()
+
+def _valid_ip(v):
+    import ipaddress
+    try: ipaddress.ip_address(v); return True
+    except ValueError: return False
+
 def client_ip(scope):
+    hdr = client_ip_header()
+    if hdr:   # explicit trusted header; a missing or malformed value falls back to the TCP peer (strict, never a client-controlled string)
+        want = hdr.encode("latin-1", "ignore")
+        for k, v in scope.get("headers", []):
+            if k.lower() == want:
+                val = v.decode("latin-1").split(",")[0].strip()
+                if _valid_ip(val): return val[:64]
+                break
+        c = scope.get("client"); return c[0] if c else "unknown"
     if os.environ.get("NEXORA_TRUST_PROXY", "false").lower() == "true":
         for k, v in scope.get("headers", []):
             if k == b"x-forwarded-for": return v.decode("latin-1").split(",")[0].strip()[:64]
@@ -49,6 +69,7 @@ class SecurityMiddleware:
             return await send({"type": "http.response.body", "body": body})
         if path.startswith("/api/") and path != "/api/health" and method != "OPTIONS":
             ip = client_ip(scope); hdrs = dict(scope.get("headers", []))
+            if hdrs.get(b"authorization"): _deploy.touch()    # signed-in activity keeps the background loops (and so the database) awake; anonymous noise does not
             tok = hdrs.get(b"authorization", b"").decode("latin-1")
             checks = [(f"g:{ip}", _env_int("NEXORA_RATE_LIMIT", 600))]
             if path in ("/api/auth/login", "/api/auth/register"): checks.append((f"a:{ip}", _env_int("NEXORA_AUTH_RATE_LIMIT", 30)))
@@ -67,6 +88,7 @@ class SecurityMiddleware:
                        (b"permissions-policy", b"camera=(), microphone=(), geolocation=()")]
                 if not path.startswith("/preview/"): add.append((b"x-frame-options", b"DENY"))
                 if path.startswith("/api/"): add.append((b"cache-control", b"no-store"))
+                if os.environ.get("NEXORA_HSTS", "false").lower() == "true": add.append((b"strict-transport-security", b"max-age=31536000"))   # only behind HTTPS (Render terminates TLS)
                 h.extend(x for x in add if x[0] not in have)
             await send(msg)
         await self.app(scope, receive, send_wrapped)

@@ -10,7 +10,7 @@ import hashlib, json, os, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from . import auth
+from . import auth, deploy
 from .auth import user
 from .core import now, rows, run, run_count
 
@@ -120,6 +120,7 @@ def start_workers():
     _stop.clear(); recover()
     def loop():
         while not _stop.wait(1.0):
+            if deploy.db_may_sleep() and not _running: continue   # hosted mode: nobody is using the app and nothing runs here -> do not touch the database, so Neon can suspend
             try: tick()
             except Exception: pass
     _loop = threading.Thread(target=loop, name="nexora-task-scheduler", daemon=True); _loop.start()

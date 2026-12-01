@@ -4,6 +4,10 @@
 - **PostgreSQL 14+**: set `NEXORA_DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME`. With the **pgvector** extension, memory search runs inside the database (`<=>` cosine distance); without it the schema falls back to a text column and Python cosine automatically.
 ## PostgreSQL + pgvector setup
 Create a database and user; as a superuser run once `CREATE EXTENSION vector;` in that database (a non-superuser app user cannot, and the migration then uses the non-vector fallback). Start the app: migrations run automatically. Manual: `alembic upgrade head` (same environment variables). Verified on PostgreSQL 16.15 + pgvector 0.6.0 on Linux only; installation on Windows is untested.
+## Neon (hosted PostgreSQL)
+
+Set `NEXORA_DATABASE_URL` to the string Neon gives you (`postgresql://...?sslmode=require`); NEXORA rewrites the scheme to `postgresql+psycopg://`. The engine uses pre-ping, a 240 s recycle, a pool of 5 (+5 overflow), a 20 s connect timeout and no server-side prepared statements (safe through PgBouncer). Tune with `NEXORA_DB_POOL_SIZE`, `NEXORA_DB_MAX_OVERFLOW`, `NEXORA_DB_POOL_RECYCLE`, `NEXORA_DB_POOL_TIMEOUT`, `NEXORA_DB_CONNECT_TIMEOUT`. In production, startup retries the first connection while a suspended compute wakes. Migrations run automatically (`alembic upgrade head` does the same by hand). Verified against local PostgreSQL 16 + pgvector only; Neon itself is not verified. See [DEPLOY_RENDER_NEON.md](DEPLOY_RENDER_NEON.md).
+
 ## Migrations (`migrations/`)
 - `0001` baseline: creates missing tables/indexes, adds missing columns to existing ones, never alters or drops data (a v0.1/v0.2 SQLite file is adopted in place; test-covered).
 - `0002` semantic memory: `memory.embedding` (`vector` with pgvector, text otherwise), `memory.emb_model`, `user_settings`.

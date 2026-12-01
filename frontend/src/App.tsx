@@ -46,6 +46,14 @@ function AuthScreen({ onAuth }: { onAuth: (m: Me) => void }) {
   );
 }
 
+// Hosted deployments (Render Free): say plainly that files on the server disk do not survive restarts. Renders nothing on a normal local install.
+function DeploymentNotice() {
+  const [note, setNote] = useState(""); const [hidden, setHidden] = useState(false);
+  useEffect(() => { api.get<{ ephemeral_storage?: boolean; ephemeral_note?: string }>("/deployment").then((d) => setNote(d.ephemeral_storage ? d.ephemeral_note || "" : "")).catch(() => setNote("")); }, []);
+  if (!note || hidden) return null;
+  return <div className="note" role="note" style={{ margin: "8px 16px" }}><b>Temporary file storage.</b> {note} <button className="btn sm" onClick={() => setHidden(true)}>Hide</button></div>;
+}
+
 export function App() {
   const [theme, setTheme] = useTheme(); const [me, setMe] = useState<Me | null>(null); const [booting, setBooting] = useState(!!getToken()); const [page, setPage] = useState(pageFromHash()); const [open, setOpen] = useState(false);
   useEffect(() => { if (!getToken()) return; api.get<Me>("/auth/me").then(setMe).catch(() => clearToken()).finally(() => setBooting(false)); }, []);
@@ -65,7 +73,7 @@ export function App() {
             </aside>
             <div className="main">
               <header className="topbar"><button className="btn" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open}>☰</button><b>{title}</b></header>
-              <div className="content" id="content" key={page}><Suspense fallback={<Loading />}><Current /></Suspense></div>
+              <DeploymentNotice /><div className="content" id="content" key={page}><Suspense fallback={<Loading />}><Current /></Suspense></div>
             </div>
           </div>
         </MeCtx.Provider>

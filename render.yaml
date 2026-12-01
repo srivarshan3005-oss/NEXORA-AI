@@ -1,0 +1,47 @@
+# Render Blueprint for NEXORA AI - ONE free web service serving the React app and the FastAPI API on one URL.
+# Optional: the guide (DEPLOY_RENDER_NEON.md) uses the dashboard instead; this file documents the same settings.
+# Not validated against Render's schema by the author's tooling - if "New > Blueprint" rejects it, use the manual steps in the guide.
+# Secrets (sync: false) are NEVER stored here: Render asks for them in the dashboard.
+services:
+  - type: web
+    name: nexora-ai
+    runtime: python
+    plan: free
+    region: singapore          # pick the region closest to you; use the same area for the Neon database
+    buildCommand: bash render-build.sh
+    startCommand: python -m nexora
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: NEXORA_ENV
+        value: production
+      - key: NEXORA_ALLOW_REGISTRATION
+        value: "false"
+      - key: NEXORA_CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: NEXORA_HSTS
+        value: "true"
+      - key: NEXORA_IDLE_DB_SLEEP_SECONDS
+        value: "180"
+      - key: NEXORA_SANDBOX
+        value: none
+      - key: NEXORA_WORKSPACE
+        value: /tmp/nexora/workspace
+      - key: NEXORA_BACKUP_DIR
+        value: /tmp/nexora/backups
+      - key: NEXORA_BACKUP_MAX_MB
+        value: "100"
+      - key: NEXORA_TASK_WORKERS
+        value: "2"
+      - key: NEXORA_ENABLE_EXTERNAL
+        value: "false"
+      # --- secrets: enter these in the Render dashboard ---
+      - key: NEXORA_DATABASE_URL
+        sync: false
+      - key: NEXORA_SECRET_KEY
+        sync: false
+      - key: NEXORA_ADMIN_USERNAME
+        sync: false
+      - key: NEXORA_ADMIN_PASSWORD
+        sync: false

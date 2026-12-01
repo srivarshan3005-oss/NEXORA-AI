@@ -71,6 +71,22 @@ The diagnostic report should be reviewed before sharing; redact database URLs, A
 
 New data and website storage is scoped by authenticated user ID and resolved paths must remain under the user's workspace. Upload size/format validation and website project path traversal checks are covered by tests. Website preview uses a sandboxed iframe (`allow-scripts` only, no same-origin permission) with CSP blocking network connections and form submission. It is a browser-origin boundary, not a process sandbox. Tool file writes require explicit approval; code execution still depends on the existing fail-closed OS sandbox. Rate limiting and encrypted provider credentials are described under Platform controls below. NEXORA is designed for local/trusted-network use: do not expose it directly to the public internet without a reverse proxy, TLS and `NEXORA_ALLOW_REGISTRATION=false`.
 
+## Public deployment review (Render Free + Neon Free)
+
+Reviewed in code and tests; not a third-party penetration test. Nothing was weakened; additions only apply with `NEXORA_ENV=production` unless noted.
+
+- **Secrets:** none are committed (`.env*` ignored; the repo contains placeholders only). Production refuses to start without `NEXORA_SECRET_KEY` (otherwise the Fernet key would live on an ephemeral disk) and never prints secret values in errors (tested). Provider keys are encrypted in the database; the browser never receives them; administrators alone see the last four characters; non-admins cannot read or change them (tested).
+- **Admin bootstrap:** the first administrator comes from `NEXORA_ADMIN_USERNAME`/`NEXORA_ADMIN_PASSWORD` (8-200 characters), only when no account exists, never overwrites anything, and the password never reaches logs (tested). "First visitor becomes administrator" is refused in production unless `NEXORA_ALLOW_FIRST_VISITOR_ADMIN=true`.
+- **Registration policy:** defaults to closed on Render. There is no admin "create user" screen; to invite someone, open registration temporarily. Open registration plus a shared cloud AI key lets any visitor spend that key's quota and server CPU - the main abuse risk of a public deployment.
+- **Passwords and sessions:** unchanged - PBKDF2-SHA256 (600,000 iterations), per-username and per-address login throttling, signed expiring sessions (default 7 days, optional idle timeout), session list and revoke. HSTS is added when `NEXORA_HSTS=true`.
+- **Client address:** `NEXORA_CLIENT_IP_HEADER=cf-connecting-ip` makes limits use the edge-set address; a missing/malformed header falls back to the TCP peer, never to a client-controlled value. uvicorn's X-Forwarded-For trust is disabled in production because Render sets `FORWARDED_ALLOW_IPS=*`; with it enabled a forged header evaded the per-address limit (reproduced). Whether Render's edge really sets `cf-connecting-ip` is **not verified**.
+- **API surface:** `/docs`, `/redoc`, `/openapi.json` are disabled in production; `/api/health` is DB-free and unauthenticated; `/api/health/ready` and `/api/deployment` need sign-in.
+- **Uploads:** 2 MB text / 25 MB binary caps enforced (413 verified), extracted text and chunk caps unchanged.
+- **User isolation:** the route-sweep test (every route rejects missing/invalid credentials) and cross-user isolation tests pass on SQLite and on local PostgreSQL.
+- **Rate limits:** per-process memory; reset on restart; fine for a single instance.
+- **Website preview:** user HTML is served only in a CSP-sandboxed opaque origin; this is browser isolation, not OS isolation.
+- **Code execution:** disabled on Render (no bubblewrap); it never falls back to unrestricted execution.
+
 ## Platform controls (0.6.0, unchanged in 0.7.0)
 
 * **Secrets**: provider API keys are stored encrypted (Fernet; `NEXORA_SECRET_KEY`, or a key file created next to the database with owner-only permissions) and are never returned by the API. Backups blank them.

@@ -153,6 +153,12 @@ Interactive OpenAPI docs are served by the running app at `/docs`. The **complet
 | GET | `/api/database/status` |
 | GET | `/api/database/tables` |
 
+### `/api/deployment` (1)
+
+| Method | Path |
+|---|---|
+| GET | `/api/deployment` |
+
 ### `/api/devbuild` (3)
 
 | Method | Path |
@@ -188,11 +194,12 @@ Interactive OpenAPI docs are served by the running app at `/docs`. The **complet
 | GET | `/api/documents/{did}/report.{ext}` |
 | POST | `/api/documents/{did}/summarize` |
 
-### `/api/health` (1)
+### `/api/health` (2)
 
 | Method | Path |
 |---|---|
 | GET | `/api/health` |
+| GET | `/api/health/ready` |
 
 ### `/api/memory` (11)
 

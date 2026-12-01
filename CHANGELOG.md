@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (on top of 0.7.0) - public deployment preparation: Render Free + Neon Free
+
+- **Added:** one-service hosted deployment: `render-build.sh` (pinned Python deps, Node 22 from PyPI when absent, `npm ci`, strict TypeScript + Vite build), `render.yaml`, `.python-version`, `.gitattributes` (LF for scripts), `DEPLOY_RENDER_NEON.md` (Windows 11 beginner guide, troubleshooting, rollback).
+- **Added:** `nexora/deploy.py` and `NEXORA_ENV=production`: startup refuses a missing/invalid `NEXORA_SECRET_KEY` or a SQLite/absent database URL; first administrator is created from `NEXORA_ADMIN_USERNAME`/`NEXORA_ADMIN_PASSWORD` and "first visitor becomes admin" is refused; database wait/retry for Neon cold starts; read-only `GET /api/deployment`; `GET /api/health/ready` (signed-in); HEAD support for `/` and `/api/health`.
+- **Added:** `NEXORA_IDLE_DB_SLEEP_SECONDS`: the 1-second task scheduler and 20-second research recovery loop stop querying the database while nobody is signed in and nothing runs, so Neon can scale to zero. Off by default (local behaviour unchanged).
+- **Added:** `NEXORA_CLIENT_IP_HEADER` (use `cf-connecting-ip` on Render) so rate limits and login lockout use the real client address; uvicorn's own X-Forwarded-For handling is off in production (verified by experiment: with it on, a forged header evaded the per-IP limit).
+- **Added:** `NEXORA_DEFAULT_PROVIDER=external` (explicit opt-in; never automatic) and real token streaming for OpenAI-compatible providers (previously one chunk at the end).
+- **Changed:** `postgresql://` and `postgres://` URLs (as Neon issues them) are rewritten to the psycopg 3 driver; PostgreSQL pool tuned for a suspending database (pre-ping, recycle, small pool, connect timeout, no server-side prepared statements for pooler compatibility). `__main__` honours Render's `PORT` and binds `0.0.0.0` in production.
+- **Security:** `/docs`, `/redoc` and `/openapi.json` are not served in production; provider-key hints (last 4 characters) are visible to administrators only; `/api/health/ready` requires sign-in so strangers cannot wake the database.
+- **Frontend:** a dismissible "temporary file storage" notice on hosted deployments.
+- **Tests:** `tests/test_deployment.py`, `tests/test_external_provider.py`. API.md regenerated.
+- **Not verified:** anything that needs a real Render or Neon account (see `DEPLOYMENT_VERIFICATION_REPORT.md`).
+
 ## 0.7.0 update - Windows Application Control fix: DOCX without lxml - 2026-11-30
 
 - **Fixed (code level; NOT yet verified on Windows 11):** on a Windows 11 PC whose Application Control / Code Integrity policy refuses `lxml\etree.cp312-win_amd64.pyd`, `import docx` failed because python-docx hard-requires lxml, so Document Studio DOCX uploads and the environment check broke.
